@@ -1,0 +1,398 @@
+[
+    {
+        "id": "tab_smart_health",
+        "type": "tab",
+        "label": "Smart Health Monitor",
+        "disabled": false,
+        "info": "Flow dashboard monitoring vital sign dari FastAPI (main.py)"
+    },
+    {
+        "id": "ui_tab_health",
+        "type": "ui_tab",
+        "name": "Smart Health Dashboard",
+        "icon": "favorite",
+        "order": 1,
+        "disabled": false,
+        "hidden": false
+    },
+    {
+        "id": "ui_group_latest",
+        "type": "ui_group",
+        "name": "Kondisi Pasien Terbaru",
+        "tab": "ui_tab_health",
+        "order": 1,
+        "disp": true,
+        "width": "12",
+        "collapse": false
+    },
+    {
+        "id": "ui_group_chart",
+        "type": "ui_group",
+        "name": "Grafik Riwayat Vital Sign",
+        "tab": "ui_tab_health",
+        "order": 2,
+        "disp": true,
+        "width": "12",
+        "collapse": false
+    },
+    {
+        "id": "ui_group_table",
+        "type": "ui_group",
+        "name": "Riwayat 10 Scan Terakhir",
+        "tab": "ui_tab_health",
+        "order": 3,
+        "disp": true,
+        "width": "12",
+        "collapse": false
+    },
+    {
+        "id": "inject_latest",
+        "type": "inject",
+        "z": "tab_smart_health",
+        "name": "Poll Latest (5s)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "5",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "1",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 140,
+        "y": 120,
+        "wires": [
+            [
+                "http_get_latest"
+            ]
+        ]
+    },
+    {
+        "id": "http_get_latest",
+        "type": "http request",
+        "z": "tab_smart_health",
+        "name": "GET /api/vitals/latest",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://localhost:8000/api/vitals/latest",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 360,
+        "y": 120,
+        "wires": [
+            [
+                "fn_parse_latest"
+            ]
+        ]
+    },
+    {
+        "id": "fn_parse_latest",
+        "type": "function",
+        "z": "tab_smart_health",
+        "name": "Ekstrak BPM, SpO2, Suhu & Status",
+        "func": "if (msg.statusCode !== 200 || !msg.payload || !msg.payload.bpm) {\n    return null;\n}\n\nconst d = msg.payload;\nconst statusUpper = (d.status || 'unknown').toUpperCase();\nlet statusLabel = statusUpper;\nif (statusUpper === 'NORMAL') statusLabel = '🟢 NORMAL';\nelse if (statusUpper === 'WASPADA') statusLabel = '🟡 WASPADA';\nelse if (statusUpper === 'BAHAYA') statusLabel = '🔴 BAHAYA';\n\nconst waktu = d.created_at ? d.created_at.replace('T', ' ').slice(0, 19) : '-';\nconst infoText = `${d.device_id || 'esp32'} | FW ${d.firmware_version || '-'} | ${waktu}`;\n\nreturn [\n    { payload: d.bpm },\n    { payload: d.spo2 },\n    { payload: Number(d.temperature).toFixed(1) },\n    { payload: statusLabel },\n    { payload: infoText }\n];",
+        "outputs": 5,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 630,
+        "y": 120,
+        "wires": [
+            [
+                "gauge_bpm"
+            ],
+            [
+                "gauge_spo2"
+            ],
+            [
+                "gauge_temp"
+            ],
+            [
+                "text_status"
+            ],
+            [
+                "text_info"
+            ]
+        ]
+    },
+    {
+        "id": "gauge_bpm",
+        "type": "ui_gauge",
+        "z": "tab_smart_health",
+        "name": "Gauge BPM",
+        "group": "ui_group_latest",
+        "order": 1,
+        "width": 4,
+        "height": 4,
+        "gtype": "gage",
+        "title": "Detak Jantung",
+        "label": "BPM",
+        "format": "{{value}}",
+        "min": 40,
+        "max": 180,
+        "colors": [
+            "#e67e22",
+            "#2ecc71",
+            "#e74c3c"
+        ],
+        "seg1": "60",
+        "seg2": "100",
+        "diff": false,
+        "className": "",
+        "x": 930,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "gauge_spo2",
+        "type": "ui_gauge",
+        "z": "tab_smart_health",
+        "name": "Gauge SpO2",
+        "group": "ui_group_latest",
+        "order": 2,
+        "width": 4,
+        "height": 4,
+        "gtype": "gage",
+        "title": "Saturasi Oksigen (SpO2)",
+        "label": "%",
+        "format": "{{value}}",
+        "min": 70,
+        "max": 100,
+        "colors": [
+            "#e74c3c",
+            "#f1c40f",
+            "#2ecc71"
+        ],
+        "seg1": "90",
+        "seg2": "95",
+        "diff": false,
+        "className": "",
+        "x": 930,
+        "y": 90,
+        "wires": []
+    },
+    {
+        "id": "gauge_temp",
+        "type": "ui_gauge",
+        "z": "tab_smart_health",
+        "name": "Gauge Suhu",
+        "group": "ui_group_latest",
+        "order": 3,
+        "width": 4,
+        "height": 4,
+        "gtype": "gage",
+        "title": "Suhu Tubuh",
+        "label": "°C",
+        "format": "{{value}}",
+        "min": 33,
+        "max": 41,
+        "colors": [
+            "#3498db",
+            "#2ecc71",
+            "#e74c3c"
+        ],
+        "seg1": "36",
+        "seg2": "37.5",
+        "diff": false,
+        "className": "",
+        "x": 930,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "text_status",
+        "type": "ui_text",
+        "z": "tab_smart_health",
+        "group": "ui_group_latest",
+        "order": 4,
+        "width": 6,
+        "height": 1,
+        "name": "Status Pasien",
+        "label": "Status Kondisi:",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "x": 940,
+        "y": 190,
+        "wires": []
+    },
+    {
+        "id": "text_info",
+        "type": "ui_text",
+        "z": "tab_smart_health",
+        "group": "ui_group_latest",
+        "order": 5,
+        "width": 6,
+        "height": 1,
+        "name": "Info Device",
+        "label": "Scan Terakhir:",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "x": 930,
+        "y": 240,
+        "wires": []
+    },
+    {
+        "id": "inject_history",
+        "type": "inject",
+        "z": "tab_smart_health",
+        "name": "Poll History (10s)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "10",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "2",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 140,
+        "y": 340,
+        "wires": [
+            [
+                "http_get_history"
+            ]
+        ]
+    },
+    {
+        "id": "http_get_history",
+        "type": "http request",
+        "z": "tab_smart_health",
+        "name": "GET /api/vitals/history?limit=20",
+        "method": "GET",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://localhost:8000/api/vitals/history?limit=20",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 390,
+        "y": 340,
+        "wires": [
+            [
+                "fn_format_chart",
+                "fn_format_table"
+            ]
+        ]
+    },
+    {
+        "id": "fn_format_chart",
+        "type": "function",
+        "z": "tab_smart_health",
+        "name": "Format Data Grafik",
+        "func": "if (msg.statusCode !== 200 || !msg.payload || !Array.isArray(msg.payload.data)) {\n    return null;\n}\n\n// API mengembalikan urutan terbaru dulu (DESC), balik ke kronologis (ASC) untuk grafik\nconst rows = [...msg.payload.data].reverse();\n\nconst bpmData = [];\nconst spo2Data = [];\nconst tempData = [];\n\nfor (const r of rows) {\n    const t = new Date(r.created_at).getTime();\n    bpmData.push({ x: t, y: r.bpm });\n    spo2Data.push({ x: t, y: r.spo2 });\n    tempData.push({ x: t, y: r.temperature });\n}\n\nmsg.payload = [{\n    series: [\"BPM\", \"SpO2 (%)\", \"Suhu (°C)\"],\n    data: [bpmData, spo2Data, tempData],\n    labels: [\"\"]\n}];\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 670,
+        "y": 310,
+        "wires": [
+            [
+                "chart_vitals"
+            ]
+        ]
+    },
+    {
+        "id": "chart_vitals",
+        "type": "ui_chart",
+        "z": "tab_smart_health",
+        "name": "Tren Vital Sign",
+        "group": "ui_group_chart",
+        "order": 1,
+        "width": 12,
+        "height": 6,
+        "label": "Tren Pengukuran (20 Scan Terakhir)",
+        "chartType": "line",
+        "legend": "true",
+        "xformat": "HH:mm:ss",
+        "interpolate": "linear",
+        "nodata": "Menunggu data scan dari ESP32...",
+        "dot": true,
+        "ymin": "",
+        "ymax": "",
+        "removeOlder": 1,
+        "removeOlderPoints": "",
+        "removeOlderUnit": "3600",
+        "cutout": 0,
+        "useOneColor": false,
+        "useUTC": false,
+        "colors": [
+            "#e74c3c",
+            "#3498db",
+            "#f39c12"
+        ],
+        "outputs": 1,
+        "useDifferentColor": false,
+        "className": "",
+        "x": 930,
+        "y": 310,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "fn_format_table",
+        "type": "function",
+        "z": "tab_smart_health",
+        "name": "Format Tabel 10 Terakhir",
+        "func": "if (msg.statusCode !== 200 || !msg.payload || !Array.isArray(msg.payload.data)) {\n    return null;\n}\n\nmsg.payload = msg.payload.data.slice(0, 10).map(r => ({\n    waktu: r.created_at ? r.created_at.replace('T', ' ').slice(0, 19) : '-',\n    bpm: r.bpm,\n    spo2: r.spo2,\n    suhu: Number(r.temperature).toFixed(1),\n    status: (r.status || '-').toUpperCase(),\n    sumber: r.prediction_source || '-'\n}));\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 680,
+        "y": 380,
+        "wires": [
+            [
+                "template_table"
+            ]
+        ]
+    },
+    {
+        "id": "template_table",
+        "type": "ui_template",
+        "z": "tab_smart_health",
+        "group": "ui_group_table",
+        "name": "Tabel Riwayat",
+        "order": 1,
+        "width": 12,
+        "height": 6,
+        "format": "<div style=\"overflow-x:auto;\">\n  <table style=\"width:100%; border-collapse:collapse; font-size:13px;\">\n    <thead>\n      <tr style=\"border-bottom:2px solid #ccc; text-align:left;\">\n        <th style=\"padding:6px;\">Waktu</th>\n        <th style=\"padding:6px;\">BPM</th>\n        <th style=\"padding:6px;\">SpO2 (%)</th>\n        <th style=\"padding:6px;\">Suhu (°C)</th>\n        <th style=\"padding:6px;\">Status</th>\n        <th style=\"padding:6px;\">Sumber</th>\n      </tr>\n    </thead>\n    <tbody>\n      <tr ng-repeat=\"row in msg.payload\" style=\"border-bottom:1px solid #eee;\">\n        <td style=\"padding:6px;\">{{row.waktu}}</td>\n        <td style=\"padding:6px;\">{{row.bpm}}</td>\n        <td style=\"padding:6px;\">{{row.spo2}}</td>\n        <td style=\"padding:6px;\">{{row.suhu}}</td>\n        <td style=\"padding:6px; font-weight:bold;\">{{row.status}}</td>\n        <td style=\"padding:6px;\">{{row.sumber}}</td>\n      </tr>\n    </tbody>\n  </table>\n</div>",
+        "storeOutMessages": false,
+        "fwdInMessages": false,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 930,
+        "y": 380,
+        "wires": [
+            []
+        ]
+    }
+]
