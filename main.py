@@ -34,8 +34,8 @@ MODEL_PATH = os.path.join("models", "paket_model.joblib")
 LOCAL_TZ = timezone(timedelta(hours=7))
 
 # Konfigurasi OTA (ubah versi ini jika ada file .bin baru di folder firmware/)
-LATEST_FIRMWARE_VERSION = "1.0.2"
-LATEST_FIRMWARE_FILE = "firmware_v1.0.2.bin"
+LATEST_FIRMWARE_VERSION = "1.1.0"
+LATEST_FIRMWARE_FILE = "firmware_v1.1.0.bin"
 
 # Konfigurasi Telegram Bot (isi token & chat_id lewat environment variable atau default)
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "9022335918:AAGe3S_m0iNLZRhvgxrIpNzSWo5czRt-a6M")
